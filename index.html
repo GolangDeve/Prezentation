@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ADVENT://PROTOCOL</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #050705;
+    --surface: #0d1410;
+    --surface-2: #111a14;
+    --border: #1a2a1f;
+    --border-glow: #00ff88;
+    --primary: #00ff88;
+    --primary-dim: #00b35f;
+    --accent: #39ff14;
+    --text: #e0ffe0;
+    --text-dim: #6b8a73;
+    --danger: #ff3366;
+    --warning: #ffcc00;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 255, 136, 0.02) 0px,
+      rgba(0, 255, 136, 0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 1;
+    animation: scan 8s linear infinite;
+  }
+  @keyframes scan {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 100px;
+  }
+
+  .header {
+    border: 1px solid var(--border);
+    background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
+    padding: 16px;
+    margin-bottom: 16px;
+    position: relative;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: -1px; right: -1px; bottom: -1px;
+    background: linear-gradient(135deg, var(--primary), transparent 50%);
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    opacity: 0.3;
+    z-index: -1;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    background: var(--primary);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--primary);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .status-text {
+    font-size: 10px;
+    color: var(--primary);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: var(--text);
+    text-shadow: 0 0 12px rgba(0, 255, 136, 0.5);
+    margin-bottom: 4px;
+  }
+  .title span { color: var(--primary); }
+  .subtitle {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+  .subtitle::before { content: '> '; color: var(--primary); }
+
+  .user-badge {
+    display: inline-block;
+    background: rgba(0, 255, 136, 0.1);
+    border: 1px solid var(--primary-dim);
+    padding: 4px 10px;
+    font-size: 10px;
+    color: var(--primary);
+    letter-spacing: 1px;
+    margin-top: 8px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 20px 0 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .section-head::before {
+    content: '';
+    width: 16px; height: 1px;
+    background: var(--primary);
+  }
+  .section-head::after {
+    content: '';
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .day {
+    aspect-ratio: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .day:hover:not(.locked) {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+  }
+  .day.completed {
+    background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 255, 136, 0.05));
+    border-color: var(--primary-dim);
+    color: var(--primary);
+  }
+  .day.completed::after {
+    content: '✓';
+    position: absolute;
+    top: 2px; right: 4px;
+    font-size: 8px;
+    color: var(--primary);
+  }
+  .day.today {
+    background: var(--primary);
+    color: var(--bg);
+    border-color: var(--primary);
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.2);
+    animation: today-glow 2s infinite;
+  }
+  @keyframes today-glow {
+    0%, 100% { box-shadow: 0 0 20px rgba(0, 255, 136, 0.6); }
+    50% { box-shadow: 0 0 30px rgba(0, 255, 136, 0.9); }
+  }
+  .day.today .day-label { color: var(--bg); }
+  .day.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .day.locked::before {
+    content: '🔒';
+    position: absolute;
+    font-size: 8px;
+    top: 2px; right: 4px;
+  }
+  .day.has-event::before {
+    content: '⚡';
+    position: absolute;
+    top: 2px; left: 4px;
+    font-size: 8px;
+  }
+  .day-label {
+    font-size: 8px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    letter-spacing: 1px;
+  }
+  .day.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(57, 255, 20, 0.5);
+  }
+
+  .day-detail {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .day-detail::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 40px; height: 1px;
+    background: var(--primary);
+  }
+  .day-detail::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 1px; height: 40px;
+    background: var(--primary);
+  }
+  .day-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .day-detail-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .day-detail-date {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .event-card {
+    background: var(--surface-2);
+    border-left: 3px solid var(--primary);
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .event-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .event-card-title::before { content: '// '; color: var(--primary); }
+  .event-card-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  .timer-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 16px;
+    text-align: center;
+    position: relative;
+  }
+  .timer-wrap {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 0 auto 16px;
+  }
+  .timer-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .timer-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 6;
+  }
+  .timer-progress {
+    fill: none;
+    stroke: url(#timerGradient);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+    filter: drop-shadow(0 0 6px var(--primary));
+  }
+  .timer-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .timer-time {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--primary);
+    text-shadow: 0 0 16px rgba(0, 255, 136, 0.6);
+    letter-spacing: 2px;
+  }
+  .timer-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+  .timer-controls {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    box-shadow: 0 0 12px rgba(0, 255, 136, 0.3);
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--bg);
+    border-color: var(--primary);
+    font-weight: 700;
+  }
+  .btn-primary:hover {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: 0 0 16px rgba(57, 255, 20, 0.6);
+  }
+
+  .time-picker {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  .time-input {
+    flex: 1;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    text-align: center;
+    width: 100%;
+  }
+  .time-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+  }
+  .time-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  .chat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .chat-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .chat-head .count {
+    color: var(--primary);
+    font-weight: 700;
+  }
+  .messages {
+    max-height: 280px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 12px;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: var(--surface-2); }
+  .messages::-webkit-scrollbar-thumb { background: var(--primary-dim); }
+
+  .message {
+    background: var(--surface-2);
+    border-left: 2px solid var(--primary-dim);
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    animation: slideIn 0.3s;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .message.own {
+    border-left-color: var(--accent);
+    background: rgba(57, 255, 20, 0.05);
+  }
+  .message-head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 10px;
+  }
+  .message-user {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .message.own .message-user { color: var(--accent); }
+  .message-time { color: var(--text-dim); }
+  .message-body {
+    color: var(--text);
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  .chat-input {
+    display: flex;
+    gap: 6px;
+  }
+  .chat-input input {
+    flex: 1;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .chat-input input:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+  .chat-input button {
+    background: var(--primary);
+    border: none;
+    color: var(--bg);
+    padding: 0 16px;
+    cursor: pointer;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .chat-input button:hover {
+    background: var(--accent);
+  }
+
+  .footer {
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    padding: 20px 0;
+    border-top: 1px dashed var(--border);
+    margin-top: 20px;
+  }
+  .footer span { color: var(--primary); }
+
+  .glitch {
+    position: relative;
+    display: inline-block;
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+  }
+  .glitch::before {
+    color: var(--accent);
+    animation: glitch-1 3s infinite;
+    clip-path: polygon(0 0, 100% 0, 100% 45%, 0 45%);
+  }
+  .glitch::after {
+    color: var(--danger);
+    animation: glitch-2 3s infinite;
+    clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%);
+  }
+  @keyframes glitch-1 {
+    0%, 90%, 100% { transform: translate(0); }
+    92% { transform: translate(-2px, 1px); }
+    94% { transform: translate(2px, -1px); }
+  }
+  @keyframes glitch-2 {
+    0%, 90%, 100% { transform: translate(0); }
+    92% { transform: translate(2px, -1px); }
+    94% { transform: translate(-2px, 1px); }
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--primary);
+    color: var(--bg);
+    padding: 10px 20px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    border-radius: 4px;
+    z-index: 1000;
+    transition: transform 0.3s;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+  }
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <div class="header-top">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="status-dot"></div>
+        <div class="status-text">System Online</div>
+      </div>
+      <div class="status-text">v2.4.1</div>
+    </div>
+    <div class="title glitch" data-text="ADVENT://PROTOCOL">ADVENT://<span>PROTOCOL</span></div>
+    <div class="subtitle">Киберспортивный адвент-календарь · 24 дня</div>
+    <div class="user-badge" id="userBadge">> OPERATOR: <span id="userName">GUEST</span></div>
+  </div>
+
+  <div class="section-head">Календарь событий</div>
+  <div class="calendar" id="calendar"></div>
+
+  <div class="section-head">День <span id="selectedDayNum" style="color:var(--primary); margin: 0 4px;">02</span> · Детали</div>
+  <div class="day-detail">
+    <div class="day-detail-head">
+      <div class="day-detail-title" id="dayTitle">DAY_02</div>
+      <div class="day-detail-date" id="dayDate">02 DEC 2026</div>
+    </div>
+    <div class="event-card">
+      <div class="event-card-title" id="eventTitle">Командный турнир 5v5</div>
+      <div class="event-card-desc" id="eventDesc">Регистрация открыта. Призовой фонд: 10,000 CR. Формат: Double Elimination.</div>
+    </div>
+
+    <div class="timer-block">
+      <div style="font-size:10px; color:var(--text-dim); letter-spacing:2px; margin-bottom:12px;">⏱ COUNTDOWN</div>
+      <div class="timer-wrap">
+        <svg class="timer-svg" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#39ff14"/>
+              <stop offset="100%" stop-color="#00ff88"/>
+            </linearGradient>
+          </defs>
+          <circle class="timer-bg" cx="100" cy="100" r="88"/>
+          <circle class="timer-progress" id="timerProgress" cx="100" cy="100" r="88"
+                  stroke-dasharray="553" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-center">
+          <div class="timer-time" id="timerTime">01:30:00</div>
+          <div class="timer-label">REMAINING</div>
+        </div>
+      </div>
+
+      <div class="time-picker">
+        <div style="flex:1;">
+          <div class="time-label">ЧАСЫ</div>
+          <input type="number" class="time-input" id="inputHours" value="1" min="0" max="23">
+        </div>
+        <div style="flex:1;">
+          <div class="time-label">МИНУТЫ</div>
+          <input type="number" class="time-input" id="inputMinutes" value="30" min="0" max="59">
+        </div>
+        <div style="flex:1;">
+          <div class="time-label">СЕКУНДЫ</div>
+          <input type="number" class="time-input" id="inputSeconds" value="0" min="0" max="59">
+        </div>
+      </div>
+
+      <div class="timer-controls">
+        <button class="btn" id="btnSet">[ SET ]</button>
+        <button class="btn btn-primary" id="btnStart">▶ START</button>
+        <button class="btn" id="btnReset">[ RESET ]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-head">Общий чат · DAY_<span id="chatDayNum">02</span></div>
+  <div class="chat">
+    <div class="chat-head">
+      <span>// Заметки и обсуждения</span>
+      <span>Online: <span class="count" id="onlineCount">14</span></span>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="chat-input">
+      <input type="text" id="msgInput" placeholder="> Введите сообщение..." maxlength="200">
+      <button id="msgSend">➤</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    [ <span>ADVENT://PROTOCOL</span> ] · 2026 · ALL SYSTEMS NOMINAL
+  </div>
+
+</div>
+
+<div class="toast" id="toast">MESSAGE SENT</div>
+
+<script>
+  // ====== TELEGRAM WEBAPP INIT ======
+  const tg = window.Telegram && window.Telegram.WebApp;
+  let currentUser = 'GUEST';
+
+  if (tg) {
+    tg.ready();
+    tg.expand();
+
+    // Подстраиваем цвет шапки Telegram под нашу тему
+    try {
+      tg.setHeaderColor('#050705');
+      tg.setBackgroundColor('#050705');
+    } catch(e) {}
+
+    // Получаем имя пользователя
+    if (tg.initUnsafeData && tg.initUnsafeData.user) {
+      const u = tg.initUnsafeData.user;
+      currentUser = u.first_name || u.username || 'OPERATOR';
+    } else if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      const u = tg.initDataUnsafe.user;
+      currentUser = u.first_name || u.username || 'OPERATOR';
+    }
+  }
+  document.getElementById('userName').textContent = currentUser.toUpperCase();
+
+  // Haptic feedback helper
+  function haptic(type = 'light') {
+    if (tg && tg.HapticFeedback) {
+      try {
+        if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+        else if (type === 'error') tg.HapticFeedback.notificationOccurred('error');
+        else tg.HapticFeedback.impactOccurred(type);
+      } catch(e) {}
+    }
+  }
+
+  // Send data to bot helper
+  function sendToBot(data) {
+    if (tg && tg.sendData) {
+      try {
+        tg.sendData(JSON.stringify(data));
+      } catch(e) {
+        console.log('sendData:', data);
+      }
+    } else {
+      console.log('sendData (dev):', data);
+    }
+  }
+
+  // Toast notification
+  function showToast(text) {
+    const toast = document.getElementById('toast');
+    toast.textContent = text;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  // ====== CALENDAR ======
+  const today = 2;
+  const completedDays = [1];
+  const eventDays = {
+    2: { title: 'Командный турнир 5v5', desc: 'Регистрация открыта. Призовой фонд: 10,000 CR. Формат: Double Elimination.' },
+    5: { title: 'Стрим с про-игроком', desc: 'Гостевой стрим с чемпионом прошлого сезона. Q&A с viewers.' },
+    10: { title: 'Релиз нового патча', desc: 'Баланс-изменения, новые герои, обновление карты.' },
+    15: { title: 'Квалификация лиги', desc: 'Отборочные матчи. Топ-8 выходят в плей-офф.' },
+    20: { title: 'Финал сезона', desc: 'Гранд-финал. Прямая трансляция на всех платформах.' },
+    24: { title: 'New Year Drop', desc: 'Эксклюзивные скины и награды для всех участников.' }
+  };
+
+  const calendar = document.getElementById('calendar');
+  let selectedDay = 2;
+
+  for (let i = 1; i <= 24; i++) {
+    const day = document.createElement('div');
+    day.className = 'day';
+    day.dataset.day = i;
+
+    if (completedDays.includes(i)) day.classList.add('completed');
+    if (i === today) day.classList.add('today');
+    if (i > today) day.classList.add('locked');
+    if (eventDays[i]) day.classList.add('has-event');
+    if (i === selectedDay) day.classList.add('active');
+
+    day.innerHTML = `
+      <div>${String(i).padStart(2, '0')}</div>
+      <div class="day-label">DEC</div>
+    `;
+
+    day.addEventListener('click', () => {
+      if (i > today) {
+        haptic('error');
+        showToast('🔒 LOCKED');
+        return;
+      }
+      haptic('light');
+      selectDay(i);
+      sendToBot({ action: 'open_day', day: i, user: currentUser });
+    });
+    calendar.appendChild(day);
+  }
+
+  function selectDay(n) {
+    selectedDay = n;
+    document.querySelectorAll('.day').forEach(d => d.classList.remove('active'));
+    document.querySelector(`.day[data-day="${n}"]`).classList.add('active');
+
+    document.getElementById('selectedDayNum').textContent = String(n).padStart(2, '0');
+    document.getElementById('chatDayNum').textContent = String(n).padStart(2, '0');
+    document.getElementById('dayTitle').textContent = `DAY_${String(n).padStart(2, '0')}`;
+    document.getElementById('dayDate').textContent = `${String(n).padStart(2, '0')} DEC 2026`;
+
+    const ev = eventDays[n];
+    if (ev) {
+      document.getElementById('eventTitle').textContent = ev.title;
+      document.getElementById('eventDesc').textContent = ev.desc;
+    } else {
+      document.getElementById('eventTitle').textContent = 'Свободный день';
+      document.getElementById('eventDesc').textContent = 'Нет запланированных событий. Оставьте заметку в чате ниже.';
+    }
+
+    loadMessages(n);
+  }
+
+  // ====== TIMER ======
+  const CIRC = 2 * Math.PI * 88;
+  const progress = document.getElementById('timerProgress');
+  const timeDisplay = document.getElementById('timerTime');
+  progress.setAttribute('stroke-dasharray', CIRC);
+
+  let totalSeconds = 5400;
+  let remaining = totalSeconds;
+  let timerInterval = null;
+  let running = false;
+
+  function updateTimerDisplay() {
+    const h = Math.floor(remaining / 3600);
+    const m = Math.floor((remaining % 3600) / 60);
+    const s = remaining % 60;
+    timeDisplay.textContent =
+      String(h).padStart(2, '0') + ':' +
+      String(m).padStart(2, '0') + ':' +
+      String(s).padStart(2, '0');
+
+    const progressRatio = totalSeconds > 0 ? (totalSeconds - remaining) / totalSeconds : 0;
+    progress.setAttribute('stroke-dashoffset', CIRC * (1 - progressRatio));
+  }
+
+  function startTimer() {
+    if (running) return;
+    running = true;
+    document.getElementById('btnStart').textContent = '❚❚ PAUSE';
+    haptic('medium');
+    timerInterval = setInterval(() => {
+      if (remaining > 0) {
+        remaining--;
+        updateTimerDisplay();
+      } else {
+        stopTimer();
+        timeDisplay.style.color = 'var(--danger)';
+        timeDisplay.textContent = '00:00:00';
+        haptic('error');
+        showToast('⏱ TIME IS UP');
+        sendToBot({ action: 'timer_finished', day: selectedDay, user: currentUser });
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    running = false;
+    clearInterval(timerInterval);
+    document.getElementById('btnStart').textContent = '▶ START';
+  }
+
+  document.getElementById('btnStart').addEventListener('click', () => {
+    haptic('light');
+    if (running) stopTimer(); else startTimer();
+  });
+
+  document.getElementById('btnSet').addEventListener('click', () => {
+    haptic('light');
+    stopTimer();
+    const h = +document.getElementById('inputHours').value || 0;
+    const m = +document.getElementById('inputMinutes').value || 0;
+    const s = +document.getElementById('inputSeconds').value || 0;
+    totalSeconds = h * 3600 + m * 60 + s;
+    remaining = totalSeconds;
+    timeDisplay.style.color = 'var(--primary)';
+    updateTimerDisplay();
+    sendToBot({ action: 'timer_set', day: selectedDay, seconds: totalSeconds, user: currentUser });
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    haptic('light');
+    stopTimer();
+    remaining = totalSeconds;
+    timeDisplay.style.color = 'var(--primary)';
+    updateTimerDisplay();
+  });
+
+  updateTimerDisplay();
+
+  // ====== CHAT ======
+  const defaultMessages = {
+    1: [
+      { user: 'NeoHunter', time: '14:22', text: 'День 1 пройден! Скин получен 🔥', own: false },
+      { user: 'CyberWolf', time: '14:45', text: 'Кто на стрим сегодня в 20:00?', own: false },
+      { user: 'Вы', time: '15:01', text: 'Буду! Залетайте в лобби', own: true }
+    ],
+    2: [
+      { user: 'Admin', time: '10:00', text: 'Регистрация на турнир открыта. Ссылка в профиле.', own: false },
+      { user: 'PixelKnight', time: '11:30', text: 'Ищу тиммейта, ранг Diamond+', own: false }
+    ]
+  };
+
+  const messagesEl = document.getElementById('messages');
+
+  function loadMessages(day) {
+    const msgs = JSON.parse(localStorage.getItem(`msgs_day_${day}`) || 'null') || defaultMessages[day] || [];
+    messagesEl.innerHTML = '';
+    msgs.forEach(m => renderMessage(m));
+  }
+
+  function renderMessage(m) {
+    const div = document.createElement('div');
+    div.className = 'message' + (m.own ? ' own' : '');
+    div.innerHTML = `
+      <div class="message-head">
+        <span class="message-user">${m.user}</span>
+        <span class="message-time">${m.time}</span>
+      </div>
+      <div class="message-body">${escapeHtml(m.text)}</div>
+    `;
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  document.getElementById('msgSend').addEventListener('click', sendMessage);
+  document.getElementById('msgInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  function sendMessage() {
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const now = new Date();
+    const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const msg = { user: currentUser, time, text, own: true };
+
+    const key = `msgs_day_${selectedDay}`;
+    const msgs = JSON.parse(localStorage.getItem(key) || 'null') || defaultMessages[selectedDay] || [];
+    msgs.push(msg);
+    localStorage.setItem(key, JSON.stringify(msgs));
+
+    renderMessage(msg);
+    input.value = '';
+
+    haptic('success');
+    showToast('✓ SENT');
+
+    // Отправляем сообщение боту (чтобы он мог сохранить его на сервере)
+    sendToBot({
+      action: 'chat_message',
+      day: selectedDay,
+      user: currentUser,
+      text: text,
+      time: time
+    });
+  }
+
+  // init
+  selectDay(2);
+</script>
+
+</body>
+</html>
